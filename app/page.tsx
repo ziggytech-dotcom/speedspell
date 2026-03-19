@@ -271,7 +271,8 @@ function ShareCard({
             >
               {bestWord || "—"}
             </p>
-            <p className="text-xs" style={{ color: "#9CA3AF" }}>best word</p>
+            <p className="text-xs" style={{ color: "#9CA3AF" }}>top word</p>
+            <p className="text-xs" style={{ color: "#4B5563" }}>your best play</p>
           </div>
         </div>
 
