@@ -3,6 +3,23 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { WORD_SET, STARTING_WORDS, WORDS } from "@/data/words";
 
+// Fix: lock viewport height so keyboard doesn't push content up on mobile
+function useViewportHeight() {
+  useEffect(() => {
+    const setVh = () => {
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty("--vh", `${vh}px`);
+    };
+    setVh();
+    window.visualViewport?.addEventListener("resize", setVh);
+    window.addEventListener("resize", setVh);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", setVh);
+      window.removeEventListener("resize", setVh);
+    };
+  }, []);
+}
+
 type GameState = "idle" | "playing" | "gameover";
 
 const TIMER_DURATION = 10; // seconds
@@ -334,6 +351,7 @@ function ShareCard({
 }
 
 export default function Home() {
+  useViewportHeight();
   const [gameState, setGameState] = useState<GameState>("idle");
   const [chain, setChain] = useState<string[]>([]);
   const [input, setInput] = useState("");
@@ -490,8 +508,8 @@ export default function Home() {
 
   return (
     <main
-      className="min-h-dvh flex flex-col items-center justify-center p-4"
-      style={{ background: "#0A0A0A" }}
+      className="flex flex-col items-center justify-center p-4"
+      style={{ background: "#0A0A0A", minHeight: "var(--vh, 100dvh)" }}
     >
       {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
 
@@ -674,7 +692,7 @@ export default function Home() {
                 value={input}
                 onChange={e => setInput(e.target.value.toLowerCase())}
                 onKeyDown={handleKeyDown}
-                placeholder={`${requiredLetter.toLowerCase()}...`}
+                placeholder={`${requiredLetter.toLowerCase()}...  (3–8 letters)`}
                 autoCapitalize="none"
                 autoCorrect="off"
                 autoComplete="off"
