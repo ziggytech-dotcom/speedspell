@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { WORD_SET, STARTING_WORDS } from "@/data/words";
 import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
+import { haptics } from "@/lib/haptics";
 
 // Fix: lock viewport height so keyboard doesn't push content up on mobile
 function useViewportHeight() {
@@ -514,6 +515,7 @@ export default function Home() {
       endGame();
     } else if (gameState === "playing" && timeLeft > 0 && timeLeft <= 5) {
       soundEngine.tick();
+      if (timeLeft <= 3) haptics.tick();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, gameState]);
@@ -528,6 +530,7 @@ export default function Home() {
       setHighScore(finalScore);
       setIsNewHighScore(true);
       soundEngine.personalBest();
+      haptics.personalBest();
     } else {
       setIsNewHighScore(false);
       soundEngine.gameOver();
@@ -584,6 +587,7 @@ export default function Home() {
       setInputState("correct");
       setTimeout(() => setInputState("idle"), 500);
       soundEngine.correct();
+      haptics.correct();
       startTimer();
     } else {
       setInputState("wrong");
@@ -592,6 +596,7 @@ export default function Home() {
         setInput("");
       }, 500);
       soundEngine.wrong();
+      haptics.wrong();
     }
   }, [gameState, input, chain, startTimer]);
 
