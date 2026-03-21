@@ -5,6 +5,7 @@ import { WORD_SET, STARTING_WORDS } from "@/data/words";
 import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
 import { haptics } from "@/lib/haptics";
 import { AdPlaceholder } from "@/app/components/AdPlaceholder";
+import { getDeviceId } from "@/lib/deviceId";
 
 // Fix: lock viewport height so keyboard doesn't push content up on mobile
 function useViewportHeight() {
@@ -335,6 +336,7 @@ function ShareCard({
   onUnlockPremium,
   onPlayAgain,
   highScore,
+  seed,
 }: {
   score: number;
   chain: string[];
@@ -343,8 +345,10 @@ function ShareCard({
   onUnlockPremium: () => void;
   onPlayAgain: () => void;
   highScore: number;
+  seed: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [challengeStatus, setChallengeStatus] = useState<"idle" | "creating" | "done">("idle");
   const shareText = generateShareText(score, chain);
 
   const bestWord = chain.reduce(
@@ -365,6 +369,40 @@ function ShareCard({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       alert(shareText);
+    }
+  };
+
+  const handleChallenge = async () => {
+    if (challengeStatus !== "idle") return;
+    setChallengeStatus("creating");
+    try {
+      const deviceId = getDeviceId();
+      const startingLetter = seed[seed.length - 1] || "";
+      const res = await fetch("/api/challenge/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seed,
+          starting_letter: startingLetter,
+          challenger_score: score,
+          challenger_chain: chain,
+          challenger_device_id: deviceId,
+        }),
+      });
+      const data = await res.json();
+      if (!data.challenge_id) throw new Error("No challenge ID");
+      const url = `https://speedspell.app/challenge/${data.challenge_id}`;
+      const text = `I scored ${score} in SpeedSpell. Think you can beat me? ${url}`;
+      setChallengeStatus("done");
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "SpeedSpell Challenge ⚔️", text });
+          return;
+        } catch { /* fall through */ }
+      }
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setChallengeStatus("idle");
     }
   };
 
@@ -433,6 +471,20 @@ function ShareCard({
         {copied ? "✅ Copied!" : "📤 Share Your Score"}
       </button>
 
+      {/* Challenge a Friend */}
+      <button
+        onClick={handleChallenge}
+        disabled={challengeStatus === "creating"}
+        className="w-full py-4 rounded-full font-black text-white mb-3 flex items-center justify-center gap-2 text-lg disabled:opacity-60"
+        style={{ background: "#F59E0B", boxShadow: "0 0 20px rgba(245,158,11,0.4)" }}
+      >
+        {challengeStatus === "done"
+          ? "⚔️ Challenge Sent! ✓"
+          : challengeStatus === "creating"
+          ? "Creating challenge..."
+          : "⚔️ Challenge a Friend"}
+      </button>
+
       {/* Play Again */}
       <button
         onClick={onPlayAgain}
@@ -478,6 +530,7 @@ export default function Home() {
   const [isNewBestStreak, setIsNewBestStreak] = useState(false);
   const [muted, setMuted] = useState(false);
   const [showInterstitial, setShowInterstitial] = useState(false);
+  const [currentSeed, setCurrentSeed] = useState("");
 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -566,6 +619,7 @@ export default function Home() {
     if (!getIsPremium() && getGamesToday() >= FREE_GAMES_PER_DAY) return;
     incrementGamesToday();
     const startWord = daily ? getDailyStartWord() : getRandomStartWord();
+    setCurrentSeed(startWord.toLowerCase());
     usedWords.current = new Set([startWord.toLowerCase()]);
     setChain([startWord.toUpperCase()]);
     setScore(0);
@@ -720,6 +774,7 @@ export default function Home() {
               onUnlockPremium={handleUnlockPremium}
               onPlayAgain={() => setGameState("idle")}
               highScore={highScore}
+              seed={currentSeed}
             />
           </div>
         </div>
