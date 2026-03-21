@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { WORD_SET, STARTING_WORDS } from "@/data/words";
 import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
 import { haptics } from "@/lib/haptics";
+import { AdPlaceholder } from "@/app/components/AdPlaceholder";
 
 // Fix: lock viewport height so keyboard doesn't push content up on mobile
 function useViewportHeight() {
@@ -476,6 +477,7 @@ export default function Home() {
   const [streak, setStreak] = useState<StreakData>({ currentStreak: 0, lastPlayedDate: "", bestStreak: 0 });
   const [isNewBestStreak, setIsNewBestStreak] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [showInterstitial, setShowInterstitial] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -532,6 +534,13 @@ export default function Home() {
   const endGame = useCallback(() => {
     stopTimer();
     setGameState("gameover");
+    // Show interstitial every 3 games for free users
+    if (!getIsPremium()) {
+      const total = getGamesToday();
+      if (total > 0 && total % 3 === 0) {
+        setShowInterstitial(true);
+      }
+    }
     const finalScore = score;
     const stored = getStoredHighScore();
     if (finalScore > stored) {
@@ -696,20 +705,10 @@ export default function Home() {
               </div>
             )}
 
-            {/* Ad placeholder — free users */}
+            {/* Banner ad — free users */}
             {!isPremium && (
-              <div
-                className="mb-4 rounded-2xl flex items-center justify-center"
-                style={{
-                  height: 60,
-                  background: "#0A0A14",
-                  border: "1px dashed #2A2A3A",
-                  color: "#374151",
-                  fontSize: 11,
-                  fontWeight: 600,
-                }}
-              >
-                📢 Ad space — Upgrade to remove
+              <div className="mb-4">
+                <AdPlaceholder />
               </div>
             )}
 
@@ -728,7 +727,37 @@ export default function Home() {
 
       <div className="w-full max-w-sm">
 
-        {/* ── Mute toggle (always visible) ── */}
+        {/* ── Interstitial ad overlay (free users, every 3 games) ── */}
+      {showInterstitial && !isPremium && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 animate-fade-in"
+          style={{ background: "rgba(10,10,15,0.97)" }}
+        >
+          <p className="text-xs font-bold mb-3 tracking-widest" style={{ color: "#6B7280" }}>ADVERTISEMENT</p>
+          <div
+            className="w-full max-w-xs rounded-2xl flex items-center justify-center mb-6"
+            style={{ height: 250, background: "#0F0F1A", border: "1px dashed #2A2A3A" }}
+          >
+            <span style={{ color: "#374151", fontSize: 12, fontWeight: 600 }}>Ad</span>
+          </div>
+          <button
+            onClick={() => setShowInterstitial(false)}
+            className="w-full max-w-xs py-3 rounded-full font-bold text-white"
+            style={{ background: "#6366F1", boxShadow: "0 0 20px rgba(99,102,241,0.4)" }}
+          >
+            Continue →
+          </button>
+          <button
+            onClick={handleUnlockPremium}
+            className="mt-3 text-sm font-semibold"
+            style={{ color: "#9CA3AF" }}
+          >
+            ✨ Remove ads — $0.99
+          </button>
+        </div>
+      )}
+
+      {/* ── Mute toggle (always visible) ── */}
         {gameState !== "gameover" && (
           <button
             onClick={() => setMuted(toggleMute())}
@@ -816,6 +845,13 @@ export default function Home() {
             >
               How to play?
             </button>
+
+            {/* Banner ad — free users */}
+            {!isPremium && (
+              <div className="mt-6">
+                <AdPlaceholder />
+              </div>
+            )}
 
             {!isPremium && !canPlay && (
               <div className="mt-4">

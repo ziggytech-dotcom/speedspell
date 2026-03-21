@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   },
 };
 
+const adsenseId = process.env.NEXT_PUBLIC_ADSENSE_ID;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -38,6 +40,13 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" href="/favicon.ico" />
+        {adsenseId && adsenseId !== "placeholder" && (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseId}`}
+            crossOrigin="anonymous"
+          />
+        )}
       </head>
       <body>{children}</body>
     </html>
