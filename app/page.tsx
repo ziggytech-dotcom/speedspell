@@ -78,6 +78,53 @@ function incrementGamesToday(): void {
   localStorage.setItem(key, (getGamesToday() + 1).toString());
 }
 
+// ── Streak helpers ───────────────────────────────────────────────────────────
+interface StreakData {
+  currentStreak: number;
+  lastPlayedDate: string;
+  bestStreak: number;
+}
+
+const STREAK_KEY = "speedspell_streak";
+
+function getStreakData(): StreakData {
+  if (typeof window === "undefined") return { currentStreak: 0, lastPlayedDate: "", bestStreak: 0 };
+  try {
+    const raw = localStorage.getItem(STREAK_KEY);
+    return raw ? JSON.parse(raw) : { currentStreak: 0, lastPlayedDate: "", bestStreak: 0 };
+  } catch {
+    return { currentStreak: 0, lastPlayedDate: "", bestStreak: 0 };
+  }
+}
+
+function toLocalDateStr(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Updates streak on daily challenge completion. Returns { data, isNewBest }.
+function updateDailyStreak(): { data: StreakData; isNewBest: boolean } {
+  const today = toLocalDateStr(0);
+  const yesterday = toLocalDateStr(-1);
+  const prev = getStreakData();
+
+  let newStreak: number;
+  if (prev.lastPlayedDate === today) {
+    newStreak = prev.currentStreak; // already counted today
+  } else if (prev.lastPlayedDate === yesterday) {
+    newStreak = prev.currentStreak + 1;
+  } else {
+    newStreak = 1; // missed days or first time
+  }
+
+  const newBest = Math.max(newStreak, prev.bestStreak);
+  const isNewBest = newStreak > prev.bestStreak;
+  const data: StreakData = { currentStreak: newStreak, lastPlayedDate: today, bestStreak: newBest };
+  localStorage.setItem(STREAK_KEY, JSON.stringify(data));
+  return { data, isNewBest };
+}
+
 function generateShareText(score: number, chain: string[]): string {
   const chainDisplay = chain.slice(0, 8).join(" → ");
   const suffix = chain.length > 8 ? "..." : "";
@@ -424,6 +471,8 @@ export default function Home() {
   const [scoreAnim, setScoreAnim] = useState(false);
   const [lastPoints, setLastPoints] = useState(0);
   const [showParticles, setShowParticles] = useState(false);
+  const [streak, setStreak] = useState<StreakData>({ currentStreak: 0, lastPlayedDate: "", bestStreak: 0 });
+  const [isNewBestStreak, setIsNewBestStreak] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -432,6 +481,7 @@ export default function Home() {
   useEffect(() => {
     setHighScore(getStoredHighScore());
     setIsPremiumState(getIsPremium());
+    setStreak(getStreakData());
   }, []);
 
   const stopTimer = useCallback(() => {
@@ -475,7 +525,14 @@ export default function Home() {
     } else {
       setIsNewHighScore(false);
     }
-  }, [stopTimer, score]);
+    if (isDailyChallenge) {
+      const { data, isNewBest } = updateDailyStreak();
+      setStreak(data);
+      setIsNewBestStreak(isNewBest);
+    } else {
+      setIsNewBestStreak(false);
+    }
+  }, [stopTimer, score, isDailyChallenge]);
 
   const startGame = useCallback((daily = false) => {
     if (!getIsPremium() && getGamesToday() >= FREE_GAMES_PER_DAY) return;
@@ -573,7 +630,7 @@ export default function Home() {
           className="fixed inset-0 z-40 flex flex-col items-center justify-end pb-8 px-4 animate-fade-in"
           style={{ background: "rgba(10,10,15,0.95)", backdropFilter: "blur(10px)" }}
         >
-          {isNewHighScore && <Confetti />}
+          {(isNewHighScore || isNewBestStreak) && <Confetti />}
           <div className="w-full max-w-sm">
             <div className="text-center mb-5">
               <p className="text-5xl mb-2">💀</p>
@@ -584,6 +641,24 @@ export default function Home() {
                   : "Better luck next time!"}
               </p>
             </div>
+
+            {/* Streak update banner */}
+            {isDailyChallenge && streak.currentStreak > 0 && (
+              <div
+                className="mb-4 py-3 px-4 rounded-2xl flex items-center justify-between"
+                style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)" }}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🔥</span>
+                  <span className="font-black text-xl" style={{ color: "#F59E0B" }}>{streak.currentStreak}</span>
+                  <span className="text-sm font-semibold" style={{ color: "#F59E0B" }}>day streak</span>
+                  {isNewBestStreak && (
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: "#F59E0B", color: "#000" }}>NEW BEST!</span>
+                  )}
+                </div>
+                <span className="text-xs font-semibold" style={{ color: "#9CA3AF" }}>Best: {streak.bestStreak}</span>
+              </div>
+            )}
 
             {/* Ad placeholder — free users */}
             {!isPremium && (
@@ -638,6 +713,22 @@ export default function Home() {
                 <span style={{ color: "#F59E0B" }}>🏆</span>
                 <span className="text-sm font-semibold" style={{ color: "#9CA3AF" }}>
                   Best: <span className="text-white font-black">{highScore}</span>
+                </span>
+              </div>
+            )}
+
+            {/* Streak display */}
+            {streak.currentStreak > 0 && (
+              <div
+                className="mb-5 py-3 px-5 rounded-full inline-flex items-center gap-3"
+                style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.25)" }}
+              >
+                <span className="text-lg">🔥</span>
+                <span className="font-black text-xl" style={{ color: "#F59E0B" }}>{streak.currentStreak}</span>
+                <span className="text-sm font-semibold" style={{ color: "#F59E0B" }}>day streak</span>
+                <span className="text-xs" style={{ color: "#6B7280" }}>|</span>
+                <span className="text-sm" style={{ color: "#9CA3AF" }}>
+                  Best: <span className="font-black text-white">{streak.bestStreak}</span>
                 </span>
               </div>
             )}
