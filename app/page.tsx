@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { WORD_SET, STARTING_WORDS } from "@/data/words";
+import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
 
 // Fix: lock viewport height so keyboard doesn't push content up on mobile
 function useViewportHeight() {
@@ -473,6 +474,7 @@ export default function Home() {
   const [showParticles, setShowParticles] = useState(false);
   const [streak, setStreak] = useState<StreakData>({ currentStreak: 0, lastPlayedDate: "", bestStreak: 0 });
   const [isNewBestStreak, setIsNewBestStreak] = useState(false);
+  const [muted, setMuted] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -482,6 +484,7 @@ export default function Home() {
     setHighScore(getStoredHighScore());
     setIsPremiumState(getIsPremium());
     setStreak(getStreakData());
+    setMuted(isMuted());
   }, []);
 
   const stopTimer = useCallback(() => {
@@ -509,6 +512,8 @@ export default function Home() {
   useEffect(() => {
     if (timeLeft === 0 && gameState === "playing") {
       endGame();
+    } else if (gameState === "playing" && timeLeft > 0 && timeLeft <= 5) {
+      soundEngine.tick();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, gameState]);
@@ -522,8 +527,10 @@ export default function Home() {
       setStoredHighScore(finalScore);
       setHighScore(finalScore);
       setIsNewHighScore(true);
+      soundEngine.personalBest();
     } else {
       setIsNewHighScore(false);
+      soundEngine.gameOver();
     }
     if (isDailyChallenge) {
       const { data, isNewBest } = updateDailyStreak();
@@ -576,6 +583,7 @@ export default function Home() {
       setInput("");
       setInputState("correct");
       setTimeout(() => setInputState("idle"), 500);
+      soundEngine.correct();
       startTimer();
     } else {
       setInputState("wrong");
@@ -583,6 +591,7 @@ export default function Home() {
         setInputState("idle");
         setInput("");
       }, 500);
+      soundEngine.wrong();
     }
   }, [gameState, input, chain, startTimer]);
 
@@ -691,6 +700,18 @@ export default function Home() {
       )}
 
       <div className="w-full max-w-sm">
+
+        {/* ── Mute toggle (always visible) ── */}
+        {gameState !== "gameover" && (
+          <button
+            onClick={() => setMuted(toggleMute())}
+            className="fixed top-4 right-4 z-30 w-10 h-10 rounded-full flex items-center justify-center text-lg"
+            style={{ background: "#0F0F1A", border: "1px solid #1E1E2E" }}
+            aria-label={muted ? "Unmute" : "Mute"}
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
+        )}
 
         {/* ── IDLE ── */}
         {gameState === "idle" && (
