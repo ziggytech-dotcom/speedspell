@@ -486,6 +486,15 @@ export default function Home() {
     setIsPremiumState(getIsPremium());
     setStreak(getStreakData());
     setMuted(isMuted());
+
+    // Handle ?premium=success redirect from Stripe
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("premium") === "success") {
+      setIsPremium(true);
+      setIsPremiumState(true);
+      // Clean URL without reloading
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   }, []);
 
   const stopTimer = useCallback(() => {
@@ -607,9 +616,22 @@ export default function Home() {
     }
   };
 
-  const handleUnlockPremium = () => {
-    setIsPremium(true);
-    setIsPremiumState(true);
+  const handleUnlockPremium = async () => {
+    try {
+      const res = await fetch("/api/create-checkout", { method: "POST" });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        // Fallback: grant locally if Stripe not configured
+        setIsPremium(true);
+        setIsPremiumState(true);
+      }
+    } catch {
+      // Fallback
+      setIsPremium(true);
+      setIsPremiumState(true);
+    }
   };
 
   const gamesLeft = FREE_GAMES_PER_DAY - getGamesToday();
