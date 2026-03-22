@@ -5,12 +5,11 @@ import { WORD_SET, STARTING_WORDS } from "@/data/words";
 import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
 import { haptics } from "@/lib/haptics";
 import { AdPlaceholder } from "@/app/components/AdPlaceholder";
+import GameKeyboard from "@/app/components/GameKeyboard";
 import { getDeviceId } from "@/lib/deviceId";
 
-// Fix: lock viewport height ONCE on mount — keyboard open/close must NOT update this
 function useViewportHeight() {
   useEffect(() => {
-    // Capture height before any keyboard can open, never update again
     const vh = window.innerHeight;
     document.documentElement.style.setProperty("--vh", `${vh}px`);
   }, []);
@@ -523,7 +522,7 @@ export default function Home() {
   const [timeLeft, setTimeLeft] = useState(timerDuration);
   const [inputState, setInputState] = useState<"idle" | "correct" | "wrong">("idle");
   const [inputFocused, setInputFocused] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
   const [showHowTo, setShowHowTo] = useState(false);
   const [isNewHighScore, setIsNewHighScore] = useState(false);
   const [highScore, setHighScore] = useState(0);
@@ -556,17 +555,6 @@ export default function Home() {
       // Clean URL without reloading
       window.history.replaceState({}, "", window.location.pathname);
     }
-  }, []);
-
-  // Track keyboard height so content shifts up above it during gameplay
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.visualViewport) return;
-    const onResize = () => {
-      const kbHeight = window.innerHeight - (window.visualViewport?.height ?? window.innerHeight);
-      setKeyboardHeight(kbHeight > 0 ? kbHeight : 0);
-    };
-    window.visualViewport.addEventListener("resize", onResize);
-    return () => window.visualViewport?.removeEventListener("resize", onResize);
   }, []);
 
   // Sync timeLeft when difficulty changes on idle screen
@@ -648,8 +636,6 @@ export default function Home() {
     setInputState("idle");
     setIsNewHighScore(false);
     setIsDailyChallenge(daily);
-    // Focus input BEFORE setting gameState so keyboard is already up when game renders
-    inputRef.current?.focus();
     setGameState("playing");
     startTimer();
   }, [startTimer]);
@@ -701,6 +687,15 @@ export default function Home() {
     }
   };
 
+  const handleKeyboardLetter = useCallback((letter: string) => {
+    if (gameState !== "playing") return;
+    setInput(prev => prev + letter);
+  }, [gameState]);
+
+  const handleKeyboardBackspace = useCallback(() => {
+    setInput(prev => prev.slice(0, -1));
+  }, []);
+
   const handleUnlockPremium = async () => {
     try {
       const res = await fetch("/api/create-checkout", { method: "POST" });
@@ -741,7 +736,7 @@ export default function Home() {
   return (
     <main
       className="flex flex-col items-center justify-center p-4"
-      style={{ height: "var(--vh, 100dvh)", overflow: "hidden", position: "fixed", width: "100%", top: 0, left: 0, paddingBottom: keyboardHeight > 0 ? keyboardHeight : 0, boxSizing: "border-box", transition: "padding-bottom 0.15s ease" }}
+      style={{ height: "var(--vh, 100dvh)", overflow: "hidden", position: "fixed", width: "100%", top: 0, left: 0 }}
     >
       {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
 
@@ -845,35 +840,6 @@ export default function Home() {
             {muted ? "🔇" : "🔊"}
           </button>
         )}
-
-        {/* Hidden input — always mounted so we can focus it before state changes (prevents keyboard jump) */}
-        <input
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={e => setInput(e.target.value.toLowerCase())}
-          onKeyDown={handleKeyDown}
-          onFocus={(e) => { setInputFocused(true); e.target.scrollIntoView = () => {}; }}
-          onBlur={() => {
-            setInputFocused(false);
-            if (gameState === "playing") setTimeout(() => inputRef.current?.focus(), 10);
-          }}
-          autoCapitalize="none"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          inputMode="text"
-          aria-hidden={gameState !== "playing"}
-          style={{
-            position: "absolute",
-            opacity: 0,
-            pointerEvents: gameState === "playing" ? "none" : "none",
-            width: 1,
-            height: 1,
-            top: 0,
-            left: 0,
-          }}
-        />
 
         {/* ── IDLE ── */}
         {gameState === "idle" && (
@@ -1065,7 +1031,7 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Pill input */}
+            {/* Word display */}
             <div
               className={`overflow-hidden mb-3 relative ${inputState === "wrong" ? "animate-shake" : ""}`}
               style={{
@@ -1075,27 +1041,26 @@ export default function Home() {
                 transition: "border-color 0.2s, box-shadow 0.2s",
               }}
             >
-              {/* Visual input — styled display only; hidden input above handles actual focus/keyboard */}
               <div
-                className="w-full px-6 py-4 font-bold text-white"
-                style={{ background: "#0F0F1A", fontSize: 24, minHeight: 60, display: "flex", alignItems: "center" }}
-                onClick={() => inputRef.current?.focus()}
+                className="w-full px-6 py-3 font-bold text-white"
+                style={{ background: "#0F0F1A", fontSize: 24, minHeight: 56, display: "flex", alignItems: "center" }}
               >
-                {input || <span style={{ color: "#4B5563" }}>type a word...</span>}
+                {input || <span style={{ color: "#4B5563" }}>tap a letter...</span>}
                 <span style={{ display: "inline-block", width: 2, height: "1em", background: "#6366F1", marginLeft: 2, animation: "blink 1s step-end infinite" }} />
               </div>
               {showParticles && <ParticleBurst />}
             </div>
 
-            <button
-              onClick={handleSubmit}
-              className="w-full py-3 rounded-full font-black text-white"
-              style={{ background: "#6366F1", boxShadow: "0 0 20px rgba(99,102,241,0.4)" }}
-            >
-              Submit ↵
-            </button>
+            {/* Custom keyboard — no native keyboard, no viewport issues */}
+            <GameKeyboard
+              onLetter={handleKeyboardLetter}
+              onBackspace={handleKeyboardBackspace}
+              onSubmit={handleSubmit}
+              requiredLetter={requiredLetter}
+              disabled={gameState !== "playing"}
+            />
 
-            <div className="mt-4 flex justify-center text-xs font-semibold" style={{ color: "#374151" }}>
+            <div className="mt-2 flex justify-center text-xs font-semibold" style={{ color: "#374151" }}>
               <span>6+ letters: +15 pts · 8+: +20 pts</span>
             </div>
           </div>
