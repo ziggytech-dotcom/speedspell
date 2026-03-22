@@ -26,7 +26,13 @@ function useViewportHeight() {
 
 type GameState = "idle" | "playing" | "gameover";
 
-const TIMER_DURATION = 10;
+type Difficulty = "easy" | "medium" | "hard";
+const DIFFICULTY_SETTINGS: Record<Difficulty, { time: number; label: string; tagline: string; color: string }> = {
+  easy:   { time: 20, label: "Easy",   tagline: "Word chain. 20 seconds. Get warmed up.", color: "#22C55E" },
+  medium: { time: 15, label: "Medium", tagline: "Word chain. 15 seconds. Stay sharp.",    color: "#F59E0B" },
+  hard:   { time: 10, label: "Hard",   tagline: "Word chain. 10 seconds. No mercy.",      color: "#EF4444" },
+};
+const TIMER_DURATION = 10; // fallback only
 const POINTS_BASE = 10;
 const POINTS_BONUS_LONG = 5;    // 6+ letters
 const POINTS_BONUS_VERY_LONG = 10; // 8+ letters
@@ -512,10 +518,17 @@ function ShareCard({
 export default function Home() {
   useViewportHeight();
   const [gameState, setGameState] = useState<GameState>("idle");
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("speedspell_difficulty") as Difficulty) || "medium";
+    }
+    return "medium";
+  });
+  const timerDuration = DIFFICULTY_SETTINGS[difficulty].time;
   const [chain, setChain] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(TIMER_DURATION);
+  const [timeLeft, setTimeLeft] = useState(timerDuration);
   const [inputState, setInputState] = useState<"idle" | "correct" | "wrong">("idle");
   const [inputFocused, setInputFocused] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
@@ -552,6 +565,11 @@ export default function Home() {
     }
   }, []);
 
+  // Sync timeLeft when difficulty changes on idle screen
+  useEffect(() => {
+    if (gameState === "idle") setTimeLeft(timerDuration);
+  }, [difficulty, timerDuration, gameState]);
+
   const stopTimer = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -561,7 +579,7 @@ export default function Home() {
 
   const startTimer = useCallback(() => {
     stopTimer();
-    setTimeLeft(TIMER_DURATION);
+    setTimeLeft(timerDuration);
     timerRef.current = setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
@@ -832,8 +850,8 @@ export default function Home() {
               <h1 className="text-5xl font-black tracking-tight text-white mb-2">
                 SpeedSpell
               </h1>
-              <p className="text-sm font-semibold" style={{ color: "#9CA3AF" }}>
-                Word chain. 10 seconds. No mercy.
+              <p className="text-sm font-semibold" style={{ color: DIFFICULTY_SETTINGS[difficulty].color }}>
+                {DIFFICULTY_SETTINGS[difficulty].tagline}
               </p>
             </div>
 
@@ -872,6 +890,32 @@ export default function Home() {
                   : "Daily limit reached — upgrade for unlimited"}
               </div>
             )}
+
+            {/* Difficulty Selector */}
+            <div className="flex gap-2 mb-5">
+              {(["easy", "medium", "hard"] as Difficulty[]).map((d) => {
+                const s = DIFFICULTY_SETTINGS[d];
+                const active = difficulty === d;
+                return (
+                  <button
+                    key={d}
+                    onClick={() => {
+                      setDifficulty(d);
+                      localStorage.setItem("speedspell_difficulty", d);
+                    }}
+                    className="flex-1 py-2 rounded-xl font-bold text-sm transition-all"
+                    style={{
+                      background: active ? s.color + "22" : "#0F0F1A",
+                      border: `1px solid ${active ? s.color : "#1E1E2E"}`,
+                      color: active ? s.color : "#6B7280",
+                    }}
+                  >
+                    {s.label}
+                    <div className="text-xs font-normal opacity-70">{s.time}s</div>
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="space-y-3 mb-6">
               <button
@@ -955,7 +999,7 @@ export default function Home() {
 
             {/* Full-width timer bar */}
             <div className="mb-4">
-              <TimerBar timeLeft={timeLeft} maxTime={TIMER_DURATION} />
+              <TimerBar timeLeft={timeLeft} maxTime={timerDuration} />
             </div>
 
             {/* Chain display */}
