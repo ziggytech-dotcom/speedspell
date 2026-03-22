@@ -523,6 +523,7 @@ export default function Home() {
   const [timeLeft, setTimeLeft] = useState(timerDuration);
   const [inputState, setInputState] = useState<"idle" | "correct" | "wrong">("idle");
   const [inputFocused, setInputFocused] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [showHowTo, setShowHowTo] = useState(false);
   const [isNewHighScore, setIsNewHighScore] = useState(false);
   const [highScore, setHighScore] = useState(0);
@@ -555,6 +556,17 @@ export default function Home() {
       // Clean URL without reloading
       window.history.replaceState({}, "", window.location.pathname);
     }
+  }, []);
+
+  // Track keyboard height so content shifts up above it during gameplay
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const onResize = () => {
+      const kbHeight = window.innerHeight - (window.visualViewport?.height ?? window.innerHeight);
+      setKeyboardHeight(kbHeight > 0 ? kbHeight : 0);
+    };
+    window.visualViewport.addEventListener("resize", onResize);
+    return () => window.visualViewport?.removeEventListener("resize", onResize);
   }, []);
 
   // Sync timeLeft when difficulty changes on idle screen
@@ -729,7 +741,7 @@ export default function Home() {
   return (
     <main
       className="flex flex-col items-center justify-center p-4"
-      style={{ height: "var(--vh, 100dvh)", overflow: "hidden", position: "fixed", width: "100%", top: 0, left: 0 }}
+      style={{ height: "var(--vh, 100dvh)", overflow: "hidden", position: "fixed", width: "100%", top: 0, left: 0, paddingBottom: keyboardHeight > 0 ? keyboardHeight : 0, boxSizing: "border-box", transition: "padding-bottom 0.15s ease" }}
     >
       {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
 
