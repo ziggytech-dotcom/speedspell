@@ -7,20 +7,12 @@ import { haptics } from "@/lib/haptics";
 import { AdPlaceholder } from "@/app/components/AdPlaceholder";
 import { getDeviceId } from "@/lib/deviceId";
 
-// Fix: lock viewport height so keyboard doesn't push content up on mobile
+// Fix: lock viewport height ONCE on mount — keyboard open/close must NOT update this
 function useViewportHeight() {
   useEffect(() => {
-    const setVh = () => {
-      const vh = window.visualViewport?.height ?? window.innerHeight;
-      document.documentElement.style.setProperty("--vh", `${vh}px`);
-    };
-    setVh();
-    window.visualViewport?.addEventListener("resize", setVh);
-    window.addEventListener("resize", setVh);
-    return () => {
-      window.visualViewport?.removeEventListener("resize", setVh);
-      window.removeEventListener("resize", setVh);
-    };
+    // Capture height before any keyboard can open, never update again
+    const vh = window.innerHeight;
+    document.documentElement.style.setProperty("--vh", `${vh}px`);
   }, []);
 }
 
@@ -737,7 +729,7 @@ export default function Home() {
   return (
     <main
       className="flex flex-col items-center justify-center p-4"
-      style={{ minHeight: "var(--vh, 100dvh)" }}
+      style={{ height: "var(--vh, 100dvh)", overflow: "hidden", position: "fixed", width: "100%", top: 0, left: 0 }}
     >
       {showHowTo && <HowToPlayModal onClose={() => setShowHowTo(false)} />}
 
@@ -1052,13 +1044,14 @@ export default function Home() {
                 value={input}
                 onChange={e => setInput(e.target.value.toLowerCase())}
                 onKeyDown={handleKeyDown}
-                onFocus={() => setInputFocused(true)}
+                onFocus={(e) => { setInputFocused(true); e.target.scrollIntoView = () => {}; }}
                 onBlur={() => setInputFocused(false)}
                 placeholder="type a word..."
                 autoCapitalize="none"
                 autoCorrect="off"
                 autoComplete="off"
                 spellCheck={false}
+                inputMode="text"
                 className="w-full px-6 py-4 font-bold text-white placeholder-gray-600"
                 style={{ background: "#0F0F1A", fontSize: 24 }}
               />
