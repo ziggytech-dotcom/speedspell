@@ -499,7 +499,7 @@ function ShareCard({
           className="w-full py-3 rounded-full text-sm font-semibold"
           style={{ background: "transparent", border: "1px solid #2A2A3A", color: "#9CA3AF" }}
         >
-          ✨ Remove ads &amp; unlock unlimited — $0.99
+          ✨ Remove Ads — $2.99
         </button>
       )}
     </div>
@@ -626,8 +626,7 @@ export default function Home() {
   }, [stopTimer, score, isDailyChallenge]);
 
   const startGame = useCallback((daily = false) => {
-    if (!getIsPremium() && getGamesToday() >= FREE_GAMES_PER_DAY) return;
-    incrementGamesToday();
+    incrementGamesToday(); // track for analytics only
     const startWord = daily ? getDailyStartWord() : getRandomStartWord();
     setCurrentSeed(startWord.toLowerCase());
     usedWords.current = new Set([startWord.toLowerCase()]);
@@ -708,8 +707,8 @@ export default function Home() {
     }
   };
 
-  const gamesLeft = FREE_GAMES_PER_DAY - getGamesToday();
-  const canPlay = isPremium || gamesLeft > 0;
+  // Free model: unlimited play with ads. $2.99 removes ads only.
+  const canPlay = true;
 
   const visibleChain = chain.slice(-5);
   const currentWord = chain[chain.length - 1] || "";
@@ -818,7 +817,7 @@ export default function Home() {
             className="mt-3 text-sm font-semibold"
             style={{ color: "#9CA3AF" }}
           >
-            ✨ Remove ads — $0.99
+            ✨ Remove Ads — $2.99
           </button>
         </div>
       )}
@@ -907,9 +906,7 @@ export default function Home() {
 
             {!isPremium && (
               <div className="mb-6 text-xs font-semibold" style={{ color: "#9CA3AF" }}>
-                {canPlay
-                  ? `${gamesLeft} free game${gamesLeft !== 1 ? "s" : ""} left today`
-                  : "Daily limit reached — upgrade for unlimited"}
+                Free forever · ads support the game
               </div>
             )}
 
@@ -942,17 +939,15 @@ export default function Home() {
             <div className="space-y-3 mb-6">
               <button
                 onClick={() => startGame(false)}
-                disabled={!canPlay}
-                className="w-full py-4 rounded-full font-black text-lg text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ background: "#6366F1", boxShadow: canPlay ? "0 0 20px rgba(99,102,241,0.4)" : "none" }}
+                className="w-full py-4 rounded-full font-black text-lg text-white"
+                style={{ background: "#6366F1", boxShadow: "0 0 20px rgba(99,102,241,0.4)" }}
               >
                 ⚡ Play Now
               </button>
 
               <button
                 onClick={() => startGame(true)}
-                disabled={!canPlay}
-                className="w-full py-3 rounded-full font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-full py-3 rounded-full font-bold text-sm"
                 style={{ background: "transparent", border: "1px solid #2A2A3A", color: "#D1D5DB" }}
               >
                 📅 Daily Challenge
@@ -974,14 +969,14 @@ export default function Home() {
               </div>
             )}
 
-            {!isPremium && !canPlay && (
+            {!isPremium && (
               <div className="mt-4">
                 <button
                   onClick={handleUnlockPremium}
                   className="text-sm font-bold"
                   style={{ color: "#818CF8" }}
                 >
-                  ✨ Unlock Premium — $0.99
+                  ✨ Remove Ads — $2.99
                 </button>
               </div>
             )}
