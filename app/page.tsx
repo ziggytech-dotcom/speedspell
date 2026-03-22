@@ -6,6 +6,7 @@ import { soundEngine, isMuted, toggleMute } from "@/lib/sounds";
 import { haptics } from "@/lib/haptics";
 import { AdPlaceholder } from "@/app/components/AdPlaceholder";
 import GameKeyboard from "@/app/components/GameKeyboard";
+import { apiUrl } from "@/lib/api";
 import { getDeviceId } from "@/lib/deviceId";
 
 function useViewportHeight() {
@@ -375,7 +376,7 @@ function ShareCard({
     try {
       const deviceId = getDeviceId();
       const startingLetter = seed[seed.length - 1] || "";
-      const res = await fetch("/api/challenge/create", {
+      const res = await fetch(apiUrl("/api/challenge/create"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -698,7 +699,7 @@ export default function Home() {
 
   const handleUnlockPremium = async () => {
     try {
-      const res = await fetch("/api/create-checkout", { method: "POST" });
+      const res = await fetch(apiUrl("/api/create-checkout"), { method: "POST" });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;

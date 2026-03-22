@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { apiUrl } from "@/lib/api";
 import { useParams } from "next/navigation";
 import { WORD_SET } from "@/data/words";
 import { getDeviceId } from "@/lib/deviceId";
@@ -117,7 +118,7 @@ export default function ChallengePage() {
 
     async function loadChallenge() {
       try {
-        const res = await fetch(`/api/challenge/${challengeId}`);
+        const res = await fetch(apiUrl(`/api/challenge/${challengeId}`));
         if (!res.ok) {
           setError("Challenge not found.");
           setPageState("results");
@@ -176,7 +177,7 @@ export default function ChallengePage() {
     setPageState("submitting");
 
     try {
-      const res = await fetch(`/api/challenge/${challengeId}`, {
+      const res = await fetch(apiUrl(`/api/challenge/${challengeId}`), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
