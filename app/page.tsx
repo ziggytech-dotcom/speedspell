@@ -541,6 +541,7 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const usedWords = useRef<Set<string>>(new Set());
+  const chainScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setHighScore(getStoredHighScore());
@@ -721,6 +722,13 @@ export default function Home() {
   const visibleChain = chain.slice(-5);
   const currentWord = chain[chain.length - 1] || "";
   const requiredLetter = currentWord[currentWord.length - 1]?.toUpperCase() || "";
+
+  // Auto-scroll chain to show newest word on the right
+  useEffect(() => {
+    if (chainScrollRef.current) {
+      chainScrollRef.current.scrollLeft = chainScrollRef.current.scrollWidth;
+    }
+  }, [chain]);
 
   // Input border based on state + focus
   const inputBorderColor =
@@ -998,10 +1006,11 @@ export default function Home() {
               <TimerBar timeLeft={timeLeft} maxTime={timerDuration} />
             </div>
 
-            {/* Chain display */}
+            {/* Chain display — auto-scrolls right so newest word is always visible */}
             <div
+              ref={chainScrollRef}
               className="rounded-2xl p-3 mb-4 overflow-x-auto"
-              style={{ background: "#0F0F1A", border: "1px solid #1E1E2E", minHeight: 58 }}
+              style={{ background: "#0F0F1A", border: "1px solid #1E1E2E", minHeight: 58, scrollBehavior: "smooth" }}
             >
               <div className="flex gap-2 items-center w-max">
                 {visibleChain.map((word, i) => {
