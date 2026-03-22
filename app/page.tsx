@@ -637,9 +637,10 @@ export default function Home() {
     setInputState("idle");
     setIsNewHighScore(false);
     setIsDailyChallenge(daily);
+    // Focus input BEFORE setting gameState so keyboard is already up when game renders
+    inputRef.current?.focus();
     setGameState("playing");
     startTimer();
-    setTimeout(() => inputRef.current?.focus(), 100);
   }, [startTimer]);
 
   const handleSubmit = useCallback(() => {
@@ -833,6 +834,35 @@ export default function Home() {
             {muted ? "🔇" : "🔊"}
           </button>
         )}
+
+        {/* Hidden input — always mounted so we can focus it before state changes (prevents keyboard jump) */}
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={e => setInput(e.target.value.toLowerCase())}
+          onKeyDown={handleKeyDown}
+          onFocus={(e) => { setInputFocused(true); e.target.scrollIntoView = () => {}; }}
+          onBlur={() => {
+            setInputFocused(false);
+            if (gameState === "playing") setTimeout(() => inputRef.current?.focus(), 10);
+          }}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          inputMode="text"
+          aria-hidden={gameState !== "playing"}
+          style={{
+            position: "absolute",
+            opacity: 0,
+            pointerEvents: gameState === "playing" ? "none" : "none",
+            width: 1,
+            height: 1,
+            top: 0,
+            left: 0,
+          }}
+        />
 
         {/* ── IDLE ── */}
         {gameState === "idle" && (
@@ -1038,23 +1068,15 @@ export default function Home() {
                 transition: "border-color 0.2s, box-shadow 0.2s",
               }}
             >
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={e => setInput(e.target.value.toLowerCase())}
-                onKeyDown={handleKeyDown}
-                onFocus={(e) => { setInputFocused(true); e.target.scrollIntoView = () => {}; }}
-                onBlur={() => setInputFocused(false)}
-                placeholder="type a word..."
-                autoCapitalize="none"
-                autoCorrect="off"
-                autoComplete="off"
-                spellCheck={false}
-                inputMode="text"
-                className="w-full px-6 py-4 font-bold text-white placeholder-gray-600"
-                style={{ background: "#0F0F1A", fontSize: 24 }}
-              />
+              {/* Visual input — styled display only; hidden input above handles actual focus/keyboard */}
+              <div
+                className="w-full px-6 py-4 font-bold text-white"
+                style={{ background: "#0F0F1A", fontSize: 24, minHeight: 60, display: "flex", alignItems: "center" }}
+                onClick={() => inputRef.current?.focus()}
+              >
+                {input || <span style={{ color: "#4B5563" }}>type a word...</span>}
+                <span style={{ display: "inline-block", width: 2, height: "1em", background: "#6366F1", marginLeft: 2, animation: "blink 1s step-end infinite" }} />
+              </div>
               {showParticles && <ParticleBurst />}
             </div>
 
